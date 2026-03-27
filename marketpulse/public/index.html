@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MarketPulse — ניתוח שוק</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{--bg:#0a0c10;--bg2:#111318;--bg3:#181c23;--border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.13);--text:#e8eaf0;--muted:#6b7280;--accent:#00d4a8;--accent2:#3b82f6;--red:#f43f5e;--green:#10b981;}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--text);font-family:'Heebo',sans-serif;font-size:14px;line-height:1.6;min-height:100vh;}
+
+nav{position:sticky;top:0;z-index:100;background:rgba(10,12,16,0.93);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:0 2rem;display:flex;align-items:center;justify-content:space-between;height:56px;}
+.logo{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:500;color:var(--accent);}
+.logo span{color:var(--text);opacity:0.5;}
+.nav-links{display:flex;gap:2rem;}
+.nav-links a{color:var(--muted);text-decoration:none;font-size:13px;transition:color .2s;}
+.nav-links a:hover{color:var(--text);}
+.nav-right{display:flex;align-items:center;gap:14px;}
+.nav-time{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);}
+.live-badge{background:rgba(16,185,129,0.15);border:1px solid rgba(16,185,129,0.3);border-radius:4px;padding:2px 8px;font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--green);display:flex;align-items:center;gap:5px;}
+.live-dot{width:5px;height:5px;border-radius:50%;background:var(--green);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+.hero{padding:3.5rem 2rem 2rem;max-width:1200px;margin:0 auto;}
+.hero h1{font-size:2.2rem;font-weight:700;letter-spacing:-1px;line-height:1.2;margin-bottom:0.4rem;}
+.hero h1 em{font-style:normal;color:var(--accent);}
+.hero p{color:var(--muted);font-size:14px;margin-bottom:1.5rem;}
+.market-pills{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:2.5rem;}
+.pill{background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-family:'IBM Plex Mono',monospace;font-size:12px;display:flex;align-items:center;gap:8px;}
+.pill .name{color:var(--muted);}
+.pill .val{color:var(--text);font-weight:500;}
+.pill .chg{font-size:11px;}
+.up{color:var(--green);}
+.dn{color:var(--red);}
+
+.section{max-width:1200px;margin:0 auto;padding:0 2rem 4rem;}
+.section-header{display:flex;align-items:baseline;gap:12px;margin-bottom:1.5rem;padding-bottom:1rem;border-bottom:1px solid var(--border);}
+.section-num{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent);background:rgba(0,212,168,0.08);border:1px solid rgba(0,212,168,0.2);border-radius:4px;padding:2px 7px;}
+.section-title{font-size:18px;font-weight:700;letter-spacing:-0.5px;}
+.section-sub{font-size:12px;color:var(--muted);margin-right:auto;}
+
+.tabs{display:flex;gap:6px;margin-bottom:1.2rem;}
+.tab{padding:5px 16px;border-radius:6px;font-size:12px;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--muted);font-family:'Heebo',sans-serif;transition:all .15s;}
+.tab.active{background:var(--accent);color:#000;border-color:transparent;font-weight:500;}
+.tab:hover:not(.active){color:var(--text);}
+
+.top3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:1.2rem;}
+.top-card{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px 16px;cursor:pointer;transition:border-color .2s,background .2s;}
+.top-card:hover{border-color:rgba(0,212,168,0.5);background:rgba(0,212,168,0.05);}
+.top-card.selected{border-color:var(--accent);background:rgba(0,212,168,0.08);}
+.top-card:first-child{border-color:rgba(0,212,168,0.3);}
+.tc-rank{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--muted);margin-bottom:4px;}
+.tc-name{font-size:13px;font-weight:500;margin-bottom:2px;}
+.tc-val{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:500;}
+.tc-hint{font-size:10px;color:var(--accent);margin-top:4px;opacity:0.7;}
+
+#chartWrap{position:relative;width:100%;height:340px;margin-bottom:0.5rem;}
+canvas{cursor:pointer;}
+.chart-hint{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:1rem;}
+.updated-label{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;margin-bottom:1rem;text-align:left;}
+
+.filter-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:1rem;align-items:center;}
+.chip-label{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+.chip-fixed{background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.25);border-radius:20px;padding:4px 12px;font-size:12px;font-family:'IBM Plex Mono',monospace;color:#93c5fd;}
+.chip-sector{background:rgba(0,212,168,0.12);border:1px solid rgba(0,212,168,0.35);border-radius:20px;padding:4px 12px;font-size:12px;font-family:'IBM Plex Mono',monospace;color:var(--accent);display:flex;align-items:center;gap:8px;}
+.chip-x{cursor:pointer;opacity:0.6;font-size:15px;line-height:1;transition:opacity .15s;}
+.chip-x:hover{opacity:1;}
+
+.extra-row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:1rem;}
+.fg{display:flex;flex-direction:column;gap:4px;}
+.fg label{font-size:11px;color:var(--muted);font-family:'IBM Plex Mono',monospace;}
+input[type=number]{background:var(--bg3);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Heebo',sans-serif;font-size:13px;padding:7px 10px;width:140px;outline:none;transition:border-color .15s;}
+input[type=number]:focus{border-color:var(--accent);}
+
+.btn-primary{background:var(--accent);color:#000;border:none;border-radius:6px;padding:8px 22px;font-size:13px;font-weight:500;font-family:'Heebo',sans-serif;cursor:pointer;transition:opacity .15s;}
+.btn-primary:hover{opacity:0.85;}
+.btn-secondary{background:transparent;color:var(--muted);border:1px solid var(--border2);border-radius:6px;padding:8px 14px;font-size:13px;font-family:'Heebo',sans-serif;cursor:pointer;transition:all .15s;}
+.btn-secondary:hover{color:var(--text);border-color:var(--text);}
+
+.scr-status{font-size:12px;font-family:'IBM Plex Mono',monospace;color:var(--muted);margin-bottom:.8rem;display:flex;align-items:center;gap:6px;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);display:inline-block;animation:pulse 2s infinite;}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:10px;}
+table{width:100%;border-collapse:collapse;min-width:700px;}
+thead th{padding:10px 14px;text-align:right;font-size:11px;font-family:'IBM Plex Mono',monospace;color:var(--muted);background:var(--bg3);border-bottom:1px solid var(--border);white-space:nowrap;cursor:pointer;user-select:none;transition:color .15s;}
+thead th:hover{color:var(--text);}
+tbody td{padding:9px 14px;border-bottom:1px solid var(--border);font-size:13px;white-space:nowrap;text-align:right;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr:hover td{background:rgba(255,255,255,0.025);}
+.ticker{font-family:'IBM Plex Mono',monospace;font-weight:500;color:var(--accent2);}
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-family:'IBM Plex Mono',monospace;}
+.b-tech{background:rgba(59,130,246,0.15);color:#93c5fd;}
+.b-health{background:rgba(16,185,129,0.15);color:#6ee7b7;}
+.b-fin{background:rgba(251,191,36,0.15);color:#fde68a;}
+.b-energy{background:rgba(244,63,94,0.15);color:#fca5a5;}
+.b-cons{background:rgba(167,139,250,0.15);color:#c4b5fd;}
+.b-re{background:rgba(251,146,60,0.15);color:#fdba74;}
+.b-util{background:rgba(34,211,238,0.15);color:#67e8f9;}
+.b-ind{background:rgba(163,230,53,0.15);color:#bef264;}
+.b-comm{background:rgba(192,132,252,0.15);color:#e9d5ff;}
+.b-other{background:rgba(107,114,128,0.15);color:#9ca3af;}
+
+.skeleton{background:linear-gradient(90deg,var(--bg3) 25%,var(--bg2) 50%,var(--bg3) 75%);background-size:200% 100%;animation:shimmer 1.5s infinite;border-radius:6px;height:16px;}
+@keyframes shimmer{0%{background-position:200% 0;}100%{background-position:-200% 0;}}
+
+.empty-state{text-align:center;padding:3rem;color:var(--muted);font-size:13px;border:1px dashed var(--border);border-radius:10px;}
+.empty-state strong{display:block;font-size:15px;color:var(--text);margin-bottom:8px;}
+.error-msg{text-align:center;padding:2rem;color:var(--red);font-size:13px;border:1px solid rgba(244,63,94,0.2);border-radius:10px;background:rgba(244,63,94,0.05);}
+
+footer{border-top:1px solid var(--border);padding:1.5rem 2rem;text-align:center;color:var(--muted);font-size:12px;font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">Market<span>Pulse</span></div>
+  <div class="nav-links"><a href="#sectors">סקטורים</a><a href="#screener">סורק</a></div>
+  <div class="nav-right">
+    <div class="live-badge"><span class="live-dot"></span>Yahoo Finance · 15min delay</div>
+    <div class="nav-time" id="clock">--:--:--</div>
+  </div>
+</nav>
+
+<div class="hero">
+  <h1>ניתוח שוק<br><em>בזמן אמת</em></h1>
+  <p>סקטורים מובילים + סורק מניות S&P 500 · נתונים מ-Yahoo Finance</p>
+  <div class="market-pills" id="index-pills">
+    <div class="pill"><span class="name">S&P 500</span><span class="val" id="sp500-val">—</span><span class="chg" id="sp500-chg">—</span></div>
+    <div class="pill"><span class="name">NASDAQ</span><span class="val" id="qqq-val">—</span><span class="chg" id="qqq-chg">—</span></div>
+    <div class="pill"><span class="name">DOW</span><span class="val" id="dia-val">—</span><span class="chg" id="dia-chg">—</span></div>
+    <div class="pill"><span class="name">VIX</span><span class="val" id="vix-val">—</span><span class="chg" id="vix-chg">—</span></div>
+  </div>
+</div>
+
+<!-- SECTION 1: SECTORS -->
+<div class="section" id="sectors">
+  <div class="section-header">
+    <span class="section-num">01</span>
+    <span class="section-title">סקטורים מובילים</span>
+    <span class="section-sub">לחץ על סקטור לסריקה מיידית ↓</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" id="t-week"    onclick="swPeriod('week')">שבוע</button>
+    <button class="tab"        id="t-month"   onclick="swPeriod('month')">חודש</button>
+    <button class="tab"        id="t-quarter" onclick="swPeriod('quarter')">3 חודשים</button>
+  </div>
+  <div class="top3" id="top3">
+    <div style="grid-column:1/-1;padding:1rem 0;"><div class="skeleton" style="width:100%;height:60px;"></div></div>
+  </div>
+  <div class="chart-hint">לחץ על סרגל בגרף → סריקת מניות אוטומטית</div>
+  <div id="updated-sectors" class="updated-label"></div>
+  <div id="chartWrap"><canvas id="myChart"></canvas></div>
+</div>
+
+<!-- SECTION 2: SCREENER -->
+<div class="section" id="screener">
+  <div class="section-header">
+    <span class="section-num">02</span>
+    <span class="section-title">סורק מניות</span>
+    <span class="section-sub">S&P 500 · Mid+ Cap · Vol 200K+</span>
+  </div>
+
+  <div style="margin-bottom:6px;"><span class="chip-label">פילטרים קבועים:</span></div>
+  <div class="filter-chips">
+    <span class="chip-fixed">S&P 500</span>
+    <span class="chip-fixed">Market Cap &gt; 2B</span>
+    <span class="chip-fixed">Avg Volume &gt; 200K</span>
+    <span id="sector-chip" style="display:none;" class="chip-sector">
+      <span id="sector-chip-text"></span>
+      <span class="chip-x" onclick="clearSector()">✕</span>
+    </span>
+  </div>
+
+  <div class="extra-row">
+    <div class="fg"><label>שינוי % מינימום (יומי)</label><input type="number" id="f-chg" placeholder="למשל: 1"></div>
+    <div class="fg"><label>P/E מקסימום</label><input type="number" id="f-pe" placeholder="למשל: 30"></div>
+    <button class="btn-primary" onclick="runScreener()">סרוק →</button>
+    <button class="btn-secondary" onclick="resetAll()">אפס</button>
+  </div>
+
+  <div class="scr-status" id="scr-status" style="display:none;">
+    <span class="dot"></span><span id="scr-msg"></span>
+  </div>
+  <div id="scr-results">
+    <div class="empty-state">
+      <strong>בחר סקטור מהגרף למעלה</strong>
+      לחץ על אחד הסקטורים כדי לסרוק מניות S&P 500
+    </div>
+  </div>
+</div>
+
+<footer>MarketPulse · נתונים מ-Yahoo Finance · מושהים 15 דקות · © 2026</footer>
+
+<script>
+/* ── CLOCK ── */
+function tick(){const n=new Date();document.getElementById('clock').textContent=n.toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit',second:'2-digit'});}
+tick();setInterval(tick,1000);
+
+/* ── STATE ── */
+let sectorData=null, curPeriod='week', chartInst=null, selectedSector='', scrStocks=[], sortCol='change', sortDir=-1;
+
+function clr(v){return v>=0?'#10b981':'#f43f5e';}
+function fmt(v){return(v>=0?'+':'')+v.toFixed(2)+'%';}
+
+/* ── LOAD INDEX PILLS ── */
+async function loadIndices(){
+  try{
+    const res=await fetch('/api/screener?sector=&minChange=&maxPE=');
+    // Use SPY, QQQ, DIA, ^VIX separately via a quick fetch
+    const url='/api/sectors';
+    // We'll just show a quick hint that data is live
+  }catch(e){}
+}
+
+/* ── LOAD SECTORS ── */
+async function loadSectors(){
+  try{
+    const res=await fetch('/api/sectors');
+    const json=await res.json();
+    if(!json.ok) throw new Error(json.error);
+    sectorData=json.data;
+    if(json.updated){
+      const d=new Date(json.updated);
+      document.getElementById('updated-sectors').textContent='עודכן: '+d.toLocaleTimeString('he-IL')+'  ·  Yahoo Finance ETF data';
+    }
+    renderSectors(curPeriod);
+  }catch(e){
+    document.getElementById('top3').innerHTML=`<div style="grid-column:1/-1;" class="error-msg">שגיאה בטעינת סקטורים: ${e.message}</div>`;
+  }
+}
+
+function renderSectors(period){
+  if(!sectorData) return;
+  const rows=[...sectorData].sort((a,b)=>b[period]-a[period]);
+
+  document.getElementById('top3').innerHTML=rows.slice(0,3).map((r,i)=>`
+    <div class="top-card${r.sector===selectedSector?' selected':''}" onclick="selectSector('${r.sector}')">
+      <div class="tc-rank">#${i+1} מוביל</div>
+      <div class="tc-name">${r.sector}</div>
+      <div class="tc-val" style="color:${clr(r[period])}">${fmt(r[period])}</div>
+      <div class="tc-hint">לחץ לסריקה →</div>
+    </div>`).join('');
+
+  if(chartInst){chartInst.destroy();}
+  document.getElementById('chartWrap').innerHTML='<canvas id="myChart"></canvas>';
+  chartInst=new Chart(document.getElementById('myChart'),{
+    type:'bar',
+    data:{
+      labels:rows.map(r=>r.sector),
+      datasets:[{
+        data:rows.map(r=>r[period]),
+        backgroundColor:rows.map(r=>r.sector===selectedSector?'rgba(0,212,168,0.45)':r[period]>=0?'rgba(16,185,129,0.2)':'rgba(244,63,94,0.18)'),
+        borderColor:rows.map(r=>r.sector===selectedSector?'#00d4a8':clr(r[period])),
+        borderWidth:rows.map(r=>r.sector===selectedSector?2:1),
+        borderRadius:4
+      }]
+    },
+    options:{
+      indexAxis:'y',responsive:true,maintainAspectRatio:false,
+      onClick:(e,els)=>{if(els.length)selectSector(rows[els[0].index].sector);},
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>fmt(c.raw)+' · לחץ לסריקה'}}},
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,0.05)'},ticks:{color:'#6b7280',font:{size:11},callback:v=>(v>=0?'+':'')+v.toFixed(1)+'%'}},
+        y:{grid:{display:false},ticks:{color:'#9ca3af',font:{size:12}}}
+      }
+    }
+  });
+}
+
+function swPeriod(p){
+  curPeriod=p;
+  ['week','month','quarter'].forEach(x=>document.getElementById('t-'+x).classList.toggle('active',x===p));
+  renderSectors(p);
+}
+
+/* ── SELECT SECTOR ── */
+function selectSector(name){
+  selectedSector=name;
+  document.getElementById('sector-chip').style.display='flex';
+  document.getElementById('sector-chip-text').textContent='סקטור: '+name;
+  renderSectors(curPeriod);
+  document.getElementById('screener').scrollIntoView({behavior:'smooth',block:'start'});
+  setTimeout(runScreener,350);
+}
+
+function clearSector(){
+  selectedSector='';
+  document.getElementById('sector-chip').style.display='none';
+  renderSectors(curPeriod);
+  document.getElementById('scr-results').innerHTML='<div class="empty-state"><strong>בחר סקטור מהגרף למעלה</strong>לחץ על אחד הסקטורים כדי לסרוק מניות S&P 500</div>';
+  document.getElementById('scr-status').style.display='none';
+  scrStocks=[];
+}
+
+function resetAll(){
+  clearSector();
+  document.getElementById('f-chg').value='';
+  document.getElementById('f-pe').value='';
+}
+
+/* ── SCREENER ── */
+const BADGE_MAP={'Technology':'b-tech','Healthcare':'b-health','Financial':'b-fin','Energy':'b-energy','Consumer Cyclical':'b-cons','Consumer Defensive':'b-cons','Real Estate':'b-re','Utilities':'b-util','Industrials':'b-ind','Communication Services':'b-comm','Basic Materials':'b-other'};
+
+async function runScreener(){
+  const minChg=document.getElementById('f-chg').value;
+  const maxPE=document.getElementById('f-pe').value;
+
+  document.getElementById('scr-status').style.display='flex';
+  document.getElementById('scr-msg').textContent='שולף נתונים מ-Yahoo Finance...';
+  document.getElementById('scr-results').innerHTML='<div style="text-align:center;padding:2.5rem;color:var(--muted);font-size:13px;">טוען נתונים אמיתיים...</div>';
+
+  const params=new URLSearchParams();
+  if(selectedSector) params.set('sector', selectedSector);
+  if(minChg)         params.set('minChange', minChg);
+  if(maxPE)          params.set('maxPE', maxPE);
+
+  try{
+    const res=await fetch('/api/screener?'+params.toString());
+    const json=await res.json();
+    if(!json.ok) throw new Error(json.error);
+    scrStocks=json.data;
+    const upd=json.updated?new Date(json.updated).toLocaleTimeString('he-IL'):'';
+    document.getElementById('scr-msg').textContent=`נמצאו ${json.count} מניות · S&P 500 · Cap>2B · Vol>200K${selectedSector?' · '+selectedSector:''} · עודכן ${upd}`;
+    renderTable(scrStocks);
+  }catch(e){
+    document.getElementById('scr-results').innerHTML=`<div class="error-msg">שגיאה: ${e.message}</div>`;
+    document.getElementById('scr-msg').textContent='שגיאה';
+  }
+}
+
+function renderTable(stocks){
+  if(!stocks.length){document.getElementById('scr-results').innerHTML='<div class="empty-state"><strong>לא נמצאו מניות</strong>נסה לשנות את הפילטרים</div>';return;}
+  const cols=[{k:'ticker',l:'Ticker'},{k:'company',l:'חברה'},{k:'sector',l:'סקטור'},{k:'price',l:'מחיר'},{k:'change',l:'יומי %'},{k:'market_cap',l:'Market Cap'},{k:'pe',l:'P/E'},{k:'volume',l:'Volume'}];
+  const arr=c=>c===sortCol?(sortDir>0?' ↑':' ↓'):'';
+  let h='<div class="tbl-wrap"><table><thead><tr>';
+  cols.forEach(c=>{h+=`<th onclick="sortTbl('${c.k}')">${c.l}${arr(c.k)}</th>`;});
+  h+='</tr></thead><tbody>';
+  stocks.forEach(s=>{
+    const cv=parseFloat(s.change);
+    const bg=BADGE_MAP[s.sector]||'b-other';
+    h+=`<tr>
+      <td><span class="ticker">${s.ticker}</span></td>
+      <td>${s.company}</td>
+      <td><span class="badge ${bg}">${s.sector}</span></td>
+      <td>$${s.price}</td>
+      <td class="${cv>=0?'up':'dn'}">${cv>=0?'+':''}${cv.toFixed(2)}%</td>
+      <td>${s.market_cap}</td>
+      <td>${s.pe}</td>
+      <td>${s.volume}</td>
+    </tr>`;
+  });
+  h+='</tbody></table></div>';
+  document.getElementById('scr-results').innerHTML=h;
+}
+
+function sortTbl(col){
+  if(sortCol===col)sortDir*=-1;else{sortCol=col;sortDir=-1;}
+  const sorted=[...scrStocks].sort((a,b)=>{
+    const an=parseFloat(String(a[col]).replace(/[+%,BTKM]/g,'')),bn=parseFloat(String(b[col]).replace(/[+%,BTKM]/g,''));
+    if(!isNaN(an)&&!isNaN(bn))return(an-bn)*sortDir;
+    return String(a[col]).localeCompare(String(b[col]))*sortDir;
+  });
+  renderTable(sorted);
+}
+
+/* ── INIT ── */
+loadSectors();
+</script>
+</body>
+</html>
